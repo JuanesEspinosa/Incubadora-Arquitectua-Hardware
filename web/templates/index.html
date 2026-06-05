@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Incubadora</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+      padding: 24px 16px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #f8fafc;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 0.85rem;
+      color: #94a3b8;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ef4444;
+      transition: background 0.4s;
+    }
+
+    .dot.on { background: #22c55e; }
+
+    .updated {
+      display: block;
+      text-align: center;
+      font-size: 0.75rem;
+      color: #475569;
+      margin-bottom: 28px;
+    }
+
+    /* ── Modos ──────────────────────────────────────── */
+
+    .modes-section {
+      max-width: 960px;
+      margin: 0 auto 28px;
+      background: #1e2330;
+      border: 1px solid #2d3348;
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .modes-header {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #f59e0b;
+      margin-bottom: 16px;
+    }
+
+    .modes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 10px;
+    }
+
+    .mode-btn {
+      background: #151821;
+      border: 1px solid #2d3348;
+      border-radius: 12px;
+      padding: 14px 10px;
+      cursor: pointer;
+      text-align: center;
+      transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+      color: #e2e8f0;
+    }
+
+    .mode-btn:hover:not(.active) {
+      border-color: #f59e0b88;
+      background: #1c1a10;
+    }
+
+    .mode-btn.active {
+      border-color: #f59e0b;
+      background: #201e0f;
+      box-shadow: 0 0 0 2px #f59e0b33;
+    }
+
+    .mode-btn.manual-btn { border-color: #374151; }
+    .mode-btn.manual-btn.active {
+      border-color: #4ade80;
+      background: #0f1f14;
+      box-shadow: 0 0 0 2px #4ade8033;
+    }
+
+    .mode-name {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #f1f5f9;
+      margin-bottom: 6px;
+    }
+
+    .mode-btn.active .mode-name { color: #fbbf24; }
+    .mode-btn.manual-btn.active .mode-name { color: #4ade80; }
+
+    .mode-temp {
+      font-size: 0.78rem;
+      color: #f59e0b;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+
+    .mode-details {
+      font-size: 0.68rem;
+      color: #64748b;
+      line-height: 1.5;
+    }
+
+    /* ── Grid de tarjetas ───────────────────────────── */
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      max-width: 960px;
+      margin: 0 auto 24px;
+    }
+
+    .card {
+      background: #1e2330;
+      border: 1px solid #2d3348;
+      border-radius: 16px;
+      padding: 24px;
+    }
+
+    .card.avg   { border-color: #3b5bdb; background: #1a2040; }
+    .card.elec  { border-color: #d97706; background: #1c1a10; }
+    .card.control { border-color: #16a34a; background: #0f1f14; }
+
+    .card-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #64748b;
+      margin-bottom: 20px;
+    }
+
+    .card.avg     .card-title { color: #7c9df7; }
+    .card.elec    .card-title { color: #fbbf24; }
+    .card.control .card-title { color: #4ade80; }
+
+    .metrics {
+      display: flex;
+      justify-content: space-around;
+      gap: 12px;
+    }
+
+    .metric { text-align: center; }
+
+    .metric-value {
+      font-size: 2.4rem;
+      font-weight: 700;
+      line-height: 1;
+      color: #f1f5f9;
+    }
+
+    .card.avg   .metric-value { font-size: 3rem;  color: #a5c0ff; }
+    .card.elec  .metric-value { font-size: 2rem;  color: #fde68a; }
+
+    .metric-value.stale { color: #475569; }
+
+    .metric-label {
+      font-size: 0.7rem;
+      color: #64748b;
+      margin-top: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .divider {
+      width: 1px;
+      background: #2d3348;
+      align-self: stretch;
+    }
+
+    /* Indicador de objetivo (tarjeta Promedio) */
+    .target-indicator {
+      display: none;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid #2d3348;
+      text-align: center;
+    }
+
+    .target-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #7c9df7;
+      margin-bottom: 4px;
+    }
+
+    .target-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: #fbbf24;
+      line-height: 1;
+    }
+
+    .range-badge {
+      margin-top: 8px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #64748b;
+    }
+
+    /* Nota de modo activo en tarjeta de control */
+    .mode-active-note {
+      display: none;
+      text-align: center;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: #0a1a0f;
+      border: 1px solid #166534;
+      margin-bottom: 16px;
+    }
+
+    .mode-active-note .note-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #4ade80;
+    }
+
+    .mode-active-note .note-sub {
+      font-size: 0.68rem;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    /* Estado bombillo */
+    .bombillo-badge {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #0f1117;
+      background: #475569;
+      transition: background 0.3s;
+    }
+
+    .bombillo-badge.ON      { background: #22c55e; }
+    .bombillo-badge.OFF     { background: #64748b; }
+    .bombillo-badge.QUEMADO { background: #ef4444; color: #fff; }
+
+    /* Botones de control */
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 12px 0;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .btn-on  { background: #16a34a; color: #fff; }
+    .btn-off { background: #dc2626; color: #fff; }
+
+    /* Ventiladores */
+    .card.fan, .card.fan2 {
+      border-color: #0891b2;
+      background: #0c1a20;
+    }
+
+    .card.fan .card-title,
+    .card.fan2 .card-title { color: #67e8f9; }
+
+    .fan-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      gap: 12px;
+    }
+
+    .rpm-box {
+      text-align: center;
+      min-width: 80px;
+    }
+
+    .fan-value {
+      font-size: 2.2rem;
+      font-weight: 700;
+      color: #67e8f9;
+      line-height: 1;
+    }
+
+    .fan-value span {
+      font-size: 1rem;
+      color: #64748b;
+      font-weight: 400;
+    }
+
+    .fan-slider {
+      width: 100%;
+      accent-color: #0891b2;
+      cursor: pointer;
+    }
+
+    .fan-slider:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* ── Temperatura personalizada ─────────────────── */
+
+    .custom-temp-card {
+      margin-top: 14px;
+      padding: 16px 20px;
+      background: #151821;
+      border: 1px solid #2d3348;
+      border-radius: 12px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .custom-temp-card.active {
+      border-color: #f59e0b;
+      background: #201e0f;
+      box-shadow: 0 0 0 2px #f59e0b33;
+    }
+
+    .custom-temp-header {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #64748b;
+      margin-bottom: 12px;
+    }
+
+    .custom-temp-card.active .custom-temp-header { color: #fbbf24; }
+
+    .custom-temp-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .custom-temp-input {
+      background: #0f1117;
+      border: 1px solid #374151;
+      border-radius: 8px;
+      color: #f1f5f9;
+      font-size: 1.5rem;
+      font-weight: 700;
+      padding: 6px 10px;
+      width: 90px;
+      text-align: center;
+      -moz-appearance: textfield;
+    }
+
+    .custom-temp-input::-webkit-outer-spin-button,
+    .custom-temp-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+    .custom-temp-input:focus {
+      outline: none;
+      border-color: #f59e0b;
+    }
+
+    .custom-temp-unit {
+      font-size: 1.3rem;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+
+    .custom-temp-btn {
+      background: #f59e0b;
+      color: #0f1117;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 22px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .custom-temp-btn:hover { opacity: 0.85; }
+    .custom-temp-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .custom-temp-hint {
+      font-size: 0.7rem;
+      color: #475569;
+      margin-top: 8px;
+    }
+
+    .custom-temp-error {
+      font-size: 0.75rem;
+      color: #ef4444;
+      margin-top: 6px;
+      display: none;
+    }
+
+    @media (max-width: 400px) {
+      .metric-value { font-size: 1.8rem; }
+      .card.avg .metric-value { font-size: 2.2rem; }
+      .modes-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Incubadora</h1>
+    <div class="status">
+      <span class="dot" id="dot"></span>
+      <span id="status-text">Conectando...</span>
+    </div>
+  </header>
+
+  <span class="updated" id="updated">—</span>
+
+  <!-- Selector de modo -->
+  <div class="modes-section">
+    <div class="modes-header">Modo de incubacion</div>
+    <div class="modes-grid" id="modes-grid">
+      <!-- generado por JS -->
+    </div>
+
+    <!-- Temperatura personalizada -->
+    <div class="custom-temp-card" id="custom-temp-card">
+      <div class="custom-temp-header">Temperatura personalizada</div>
+      <div class="custom-temp-row">
+        <input type="number" id="custom-temp-input" class="custom-temp-input"
+               min="35" max="55" step="0.1" value="37.5" />
+        <span class="custom-temp-unit">°C</span>
+        <button class="custom-temp-btn" id="custom-temp-btn" onclick="applyCustomTemp()">
+          Aplicar
+        </button>
+        <span style="font-size:0.75rem;color:#64748b;">35 – 55 °C &nbsp;·&nbsp; tolerancia ±0.4 °C</span>
+      </div>
+      <div class="custom-temp-error" id="custom-temp-error"></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- Sensor 1 -->
+    <div class="card">
+      <div class="card-title">Sensor 1</div>
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-value stale" id="t1">—</div>
+          <div class="metric-label">Temp °C</div>
+        </div>
+        <div class="divider"></div>
+        <div class="metric">
+          <div class="metric-value stale" id="h1">—</div>
+          <div class="metric-label">Humedad %</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sensor 2 -->
+    <div class="card">
+      <div class="card-title">Sensor 2</div>
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-value stale" id="t2">—</div>
+          <div class="metric-label">Temp °C</div>
+        </div>
+        <div class="divider"></div>
+        <div class="metric">
+          <div class="metric-value stale" id="h2">—</div>
+          <div class="metric-label">Humedad %</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Promedio -->
+    <div class="card avg">
+      <div class="card-title">Promedio</div>
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-value stale" id="tp">—</div>
+          <div class="metric-label">Temp °C</div>
+        </div>
+        <div class="divider"></div>
+        <div class="metric">
+          <div class="metric-value stale" id="hp">—</div>
+          <div class="metric-label">Humedad %</div>
+        </div>
+      </div>
+      <!-- Indicador de objetivo (visible solo con modo activo) -->
+      <div class="target-indicator" id="target-indicator">
+        <div class="target-label">Objetivo</div>
+        <div class="target-value" id="target-value">—</div>
+        <div class="range-badge" id="range-badge">—</div>
+      </div>
+    </div>
+
+    <!-- Electrico -->
+    <div class="card elec">
+      <div class="card-title">Electrico</div>
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-value stale" id="corriente">—</div>
+          <div class="metric-label">Corriente A</div>
+        </div>
+        <div class="divider"></div>
+        <div class="metric">
+          <div class="metric-value stale" id="potencia">—</div>
+          <div class="metric-label">Potencia W</div>
+        </div>
+        <div class="divider"></div>
+        <div class="metric" style="display:flex;align-items:center;justify-content:center;">
+          <span class="bombillo-badge" id="bombillo">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Control bombillo -->
+    <div class="card control">
+      <div class="card-title">Control Bombillo</div>
+
+      <!-- Nota de modo automático -->
+      <div class="mode-active-note" id="mode-active-note">
+        <div class="note-title" id="mode-active-title">Modo automatico activo</div>
+        <div class="note-sub">Bombillo y ventilador regulados automaticamente</div>
+      </div>
+
+      <div class="btn-row" style="margin-bottom:20px;">
+        <button class="btn btn-on"  id="btn-on"  onclick="setBombillo(1)" disabled>Encender</button>
+        <button class="btn btn-off" id="btn-off" onclick="setBombillo(0)" disabled>Apagar</button>
+      </div>
+      <div class="fan-row">
+        <div class="fan-value" id="dim-display">100 <span>%</span></div>
+        <div style="font-size:0.7rem;color:#64748b;text-transform:uppercase;letter-spacing:0.08em;">Potencia</div>
+      </div>
+      <input
+        type="range" min="0" max="100" value="100" step="1"
+        class="fan-slider" id="dim-slider"
+        style="accent-color:#16a34a;"
+        oninput="onDimSlider(this.value)"
+        disabled
+      />
+    </div>
+
+    <!-- Ventilador 1 (PWM + RPM) -->
+    <div class="card fan">
+      <div class="card-title">Ventilador 1 — PWM</div>
+      <div class="fan-row">
+        <div class="fan-value" id="fan-display">0 <span>%</span></div>
+        <div class="rpm-box">
+          <div class="metric-value stale" id="rpm1">—</div>
+          <div class="metric-label">RPM</div>
+        </div>
+      </div>
+      <input
+        type="range" min="0" max="100" value="0" step="1"
+        class="fan-slider" id="fan-slider"
+        oninput="onFanSlider(this.value)"
+        disabled
+      />
+    </div>
+
+    <!-- Ventilador 2 (constante, solo RPM) -->
+    <div class="card fan2">
+      <div class="card-title">Ventilador 2 — Constante</div>
+      <div class="metric" style="text-align:center;">
+        <div class="metric-value stale" id="rpm2">—</div>
+        <div class="metric-label">RPM</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MODES = {
+      gallina:  { nombre: "Gallina",  tempMin: 37.2, tempMax: 37.5, humedad: 55, dias: 21 },
+      pato:     { nombre: "Pato",     tempMin: 37.5, tempMax: 37.8, humedad: 58, dias: 28 },
+      codorniz: { nombre: "Codorniz", tempMin: 37.5, tempMax: 37.8, humedad: 50, dias: 17 },
+      pavo:     { nombre: "Pavo",     tempMin: 37.2, tempMax: 37.5, humedad: 55, dias: 28 },
+      ganso:    { nombre: "Ganso",    tempMin: 37.0, tempMax: 37.5, humedad: 60, dias: 30 },
+      avestruz: { nombre: "Avestruz", tempMin: 36.5, tempMax: 36.7, humedad: 38, dias: 42 },
+    };
+
+    const tempFields = ["t1", "h1", "t2", "h2", "tp", "hp"];
+    let isConnected = false;
+
+    function fmt(val, decimals) {
+      if (val === null || val === undefined) return "—";
+      return Number(val).toFixed(decimals !== undefined && decimals !== null ? decimals : 1);
+    }
+
+    // ── Modos ────────────────────────────────────────
+
+    function renderModeButtons(activeMode) {
+      const grid = document.getElementById("modes-grid");
+      grid.innerHTML = "";
+
+      // Botón Manual
+      const manualBtn = document.createElement("button");
+      manualBtn.className = "mode-btn manual-btn" + (activeMode === null ? " active" : "");
+      manualBtn.onclick = () => selectMode("manual");
+      manualBtn.innerHTML =
+        '<div class="mode-name">Manual</div>' +
+        '<div class="mode-details">Control directo<br>de potencia</div>';
+      grid.appendChild(manualBtn);
+
+      // Botones de cada modo
+      for (const [key, m] of Object.entries(MODES)) {
+        const btn = document.createElement("button");
+        btn.className = "mode-btn" + (activeMode === key ? " active" : "");
+        btn.onclick = () => selectMode(key);
+        btn.innerHTML =
+          `<div class="mode-name">${m.nombre}</div>` +
+          `<div class="mode-temp">${m.tempMin}–${m.tempMax} °C</div>` +
+          `<div class="mode-details">${m.humedad}% HR · ${m.dias} dias</div>`;
+        grid.appendChild(btn);
+      }
+
+      // Resaltar tarjeta personalizada si está activa
+      document.getElementById("custom-temp-card")
+        .classList.toggle("active", activeMode === "custom");
+    }
+
+    function applyCustomTemp() {
+      const input = document.getElementById("custom-temp-input");
+      const errEl = document.getElementById("custom-temp-error");
+      const temp  = parseFloat(input.value);
+
+      errEl.style.display = "none";
+
+      if (isNaN(temp) || temp < 35 || temp > 55) {
+        errEl.textContent = "Valor invalido. Ingresa un numero entre 35 y 55.";
+        errEl.style.display = "block";
+        return;
+      }
+
+      fetch("/mode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "custom", temp }),
+      })
+      .then(r => r.json())
+      .then(data => {
+        if (data.ok) {
+          renderModeButtons("custom");
+          applyModeToControls(true);
+        } else {
+          errEl.textContent = data.error || "Error al aplicar la temperatura.";
+          errEl.style.display = "block";
+        }
+      })
+      .catch(() => {
+        errEl.textContent = "Sin conexion al servidor.";
+        errEl.style.display = "block";
+      });
+    }
+
+    function selectMode(key) {
+      fetch("/mode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: key }),
+      })
+      .then(r => r.json())
+      .then(data => {
+        if (!data.ok) return;
+        const modeActive = key !== "manual";
+        renderModeButtons(modeActive ? key : null);
+        applyModeToControls(modeActive);
+        if (!modeActive) {
+          document.getElementById("target-indicator").style.display = "none";
+          document.getElementById("mode-active-note").style.display = "none";
+        }
+      })
+      .catch(console.error);
+    }
+
+    function applyModeToControls(modeActive) {
+      document.getElementById("btn-on").disabled     = !isConnected || modeActive;
+      document.getElementById("btn-off").disabled    = !isConnected || modeActive;
+      document.getElementById("dim-slider").disabled = !isConnected || modeActive;
+      document.getElementById("mode-active-note").style.display = modeActive ? "block" : "none";
+    }
+
+    // ── Actualización de estado ───────────────────────
+
+    function update(data) {
+      isConnected = !!data.connected;
+      const modeActive = !!data.activeMode;
+
+      // Conexion
+      document.getElementById("dot").classList.toggle("on", isConnected);
+      document.getElementById("status-text").textContent =
+        isConnected ? "Conectado (USB)" : "Desconectado";
+
+      // Controles (respeta modo automático)
+      document.getElementById("btn-on").disabled     = !isConnected || modeActive;
+      document.getElementById("btn-off").disabled    = !isConnected || modeActive;
+      document.getElementById("dim-slider").disabled = !isConnected || modeActive;
+      document.getElementById("fan-slider").disabled = !isConnected || modeActive;
+
+      // Nota de modo activo
+      const noteEl = document.getElementById("mode-active-note");
+      noteEl.style.display = modeActive ? "block" : "none";
+      if (modeActive) {
+        const titleEl = document.getElementById("mode-active-title");
+        if (data.activeMode === "custom") {
+          titleEl.textContent = "Personalizado: " + (data.targetTemp != null ? data.targetTemp.toFixed(1) : "—") + " °C";
+        } else if (MODES[data.activeMode]) {
+          titleEl.textContent = "Modo automatico: " + MODES[data.activeMode].nombre;
+        }
+      }
+
+      // Sincronizar sliders
+      if (data.dimLevel !== undefined) {
+        document.getElementById("dim-slider").value = data.dimLevel;
+        document.getElementById("dim-display").innerHTML = data.dimLevel + ' <span>%</span>';
+      }
+      if (data.fanSpeed !== undefined) {
+        document.getElementById("fan-slider").value = data.fanSpeed;
+        document.getElementById("fan-display").innerHTML = data.fanSpeed + ' <span>%</span>';
+      }
+
+      // RPM
+      const rpm1El = document.getElementById("rpm1");
+      rpm1El.textContent = (data.rpm1 !== null && data.rpm1 !== undefined) ? data.rpm1 : "—";
+      rpm1El.classList.toggle("stale", data.rpm1 === null || data.rpm1 === undefined);
+
+      const rpm2El = document.getElementById("rpm2");
+      rpm2El.textContent = (data.rpm2 !== null && data.rpm2 !== undefined) ? data.rpm2 : "—";
+      rpm2El.classList.toggle("stale", data.rpm2 === null || data.rpm2 === undefined);
+
+      // Temperatura / humedad
+      tempFields.forEach(f => {
+        const el  = document.getElementById(f);
+        const val = data[f];
+        el.textContent = fmt(val);
+        el.classList.toggle("stale", val === null || val === undefined);
+      });
+
+      // Electrico
+      const corrEl = document.getElementById("corriente");
+      corrEl.textContent = fmt(data.corriente, 2);
+      corrEl.classList.toggle("stale", data.corriente === null || data.corriente === undefined);
+
+      const potEl = document.getElementById("potencia");
+      potEl.textContent = fmt(data.potencia, 1);
+      potEl.classList.toggle("stale", data.potencia === null || data.potencia === undefined);
+
+      const badge  = document.getElementById("bombillo");
+      const estado = data.bombillo != null ? data.bombillo : "—";
+      badge.textContent = estado;
+      badge.className   = "bombillo-badge " + (["ON","OFF","QUEMADO"].includes(estado) ? estado : "");
+
+      // Indicador de objetivo
+      const targetIndicator = document.getElementById("target-indicator");
+      if (modeActive && data.targetTemp !== null && data.targetTemp !== undefined) {
+        targetIndicator.style.display = "block";
+        document.getElementById("target-value").textContent = data.targetTemp.toFixed(1) + " °C";
+
+        const badge2 = document.getElementById("range-badge");
+        if (data.tp !== null && data.tp !== undefined) {
+          const diff = data.tp - data.targetTemp;
+          if (Math.abs(diff) <= 0.3) {
+            badge2.textContent = "En rango";
+            badge2.style.color = "#22c55e";
+          } else if (diff > 0) {
+            badge2.textContent = "+" + diff.toFixed(1) + " °C por encima";
+            badge2.style.color = "#ef4444";
+          } else {
+            badge2.textContent = diff.toFixed(1) + " °C por debajo";
+            badge2.style.color = "#f59e0b";
+          }
+        } else {
+          badge2.textContent = "Sin lectura";
+          badge2.style.color = "#64748b";
+        }
+      } else {
+        targetIndicator.style.display = "none";
+      }
+
+      // Botones de modo (reflejar estado del servidor)
+      renderModeButtons(data.activeMode || null);
+
+      // Timestamp
+      if (data.updated) {
+        const d = new Date(data.updated * 1000);
+        document.getElementById("updated").textContent =
+          "Actualizado: " + d.toLocaleTimeString("es-CO");
+      }
+    }
+
+    // ── Comandos ─────────────────────────────────────
+
+    function sendCmd(cmd) {
+      fetch("/cmd", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cmd }),
+      }).catch(console.error);
+    }
+
+    function setBombillo(on) {
+      const pct = on ? 100 : 0;
+      document.getElementById("dim-slider").value = pct;
+      document.getElementById("dim-display").innerHTML = pct + ' <span>%</span>';
+      sendCmd(on ? "1" : "0");
+    }
+
+    let dimDebounce = null;
+    function onDimSlider(val) {
+      document.getElementById("dim-display").innerHTML = val + ' <span>%</span>';
+      clearTimeout(dimDebounce);
+      dimDebounce = setTimeout(() => sendCmd("DIM:" + val), 150);
+    }
+
+    let fanDebounce = null;
+    function onFanSlider(val) {
+      document.getElementById("fan-display").innerHTML = val + ' <span>%</span>';
+      clearTimeout(fanDebounce);
+      fanDebounce = setTimeout(() => sendCmd("FAN:" + val), 150);
+    }
+
+    // ── Inicialización ───────────────────────────────
+
+    renderModeButtons(null);  // render inicial con modo Manual activo
+
+    const es = new EventSource("/events");
+    es.onmessage = e => { try { update(JSON.parse(e.data)); } catch(_) {} };
+    es.onerror   = () => {
+      document.getElementById("status-text").textContent = "Sin conexion al servidor";
+    };
+
+    fetch("/data").then(r => r.json()).then(update).catch(() => {});
+  </script>
+</body>
+</html>
